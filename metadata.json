@@ -1,0 +1,9 @@
+{
+  "name": "PranaLink: Clinical & Culinary Intelligence",
+  "description": "A medical-grade food and health ecosystem featuring a 3D bio-digital twin, clinical recommendation engine, dynamic diet plans, and crowdsourced energy-based reviews.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User's health and profile data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's unique ID" },
+        "email": { "type": "string", "format": "email", "description": "User's email" },
+        "healthData": {
+          "type": "object",
+          "properties": {
+            "glucose": { "type": "number" },
+            "hydration": { "type": "number" },
+            "mood": { "type": "string", "enum": ["calm", "stressed", "energetic", "tired", "recovery"] },
+            "proteinGoal": { "type": "number" },
+            "stressLevel": { "type": "number" },
+            "hrv": { "type": "number" },
+            "sleepHours": { "type": "number" },
+            "activityMinutes": { "type": "number" },
+            "conditions": { "type": "array", "items": { "type": "string" } },
+            "dietType": { "type": "string", "enum": ["Veg", "Non-Veg"] }
+          }
+        },
+        "cravingPrediction": { "type": "string" }
+      },
+      "required": ["uid", "email", "healthData"]
+    },
+    "HarvestedItem": {
+      "title": "HarvestedItem",
+      "description": "A food or health item harvested from the digital ecosystem",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's unique ID" },
+        "source": { "type": "string", "enum": ["UberEats", "DoorDash", "Grocery", "Wearable"] },
+        "title": { "type": "string" },
+        "value": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "carbonFootprint": { "type": "number" },
+        "macros": {
+          "type": "object",
+          "properties": {
+            "protein": { "type": "number" },
+            "carbs": { "type": "number" },
+            "fat": { "type": "number" }
+          }
+        }
+      },
+      "required": ["uid", "source", "title", "value", "timestamp", "carbonFootprint"]
+    },
+    "UserReview": {
+      "title": "UserReview",
+      "description": "Crowdsourced food review based on energy levels",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "userId": { "type": "string" },
+        "energyLevel": { "type": "string", "enum": ["low", "stable", "high"] },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "userId", "energyLevel", "rating", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile and current health state"
+    },
+    "/users/{userId}/harvests/{harvestId}": {
+      "schema": "HarvestedItem",
+      "description": "History of harvested items for the user"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "UserReview",
+      "description": "Global crowdsourced food reviews"
+    }
+  }
+}

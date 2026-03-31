@@ -1,0 +1,130 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required, email format)
+    //   - healthData: map (required)
+    //     - glucose: number
+    //     - hydration: number
+    //     - mood: string (enum: calm, stressed, energetic, tired, recovery)
+    //     - proteinGoal: number
+    //     - stressLevel: number
+    //     - hrv: number
+    //     - sleepHours: number
+    //     - activityMinutes: number
+    //     - conditions: list (string)
+    //     - dietType: string (enum: Veg, Non-Veg)
+    //
+    // Collection: /users/{userId}/harvests/{harvestId}
+    // Fields:
+    //   - uid: string (required)
+    //   - source: string (required, enum: UberEats, DoorDash, Grocery, Wearable)
+    //   - title: string (required)
+    //   - value: string (required)
+    //   - timestamp: string (required, date-time format)
+    //   - carbonFootprint: number (required)
+    //   - macros: map (optional)
+    //
+    // Collection: /reviews/{reviewId}
+    // Fields:
+    //   - itemId: string (required)
+    //   - userId: string (required)
+    //   - energyLevel: string (enum: low, stable, high)
+    //   - rating: number (1-5)
+    //   - comment: string (optional)
+    //   - timestamp: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidHealthData(data) {
+      return data is map &&
+             data.glucose is number &&
+             data.hydration is number &&
+             data.mood in ['calm', 'stressed', 'energetic', 'tired', 'recovery'] &&
+             data.proteinGoal is number &&
+             data.stressLevel is number &&
+             data.hrv is number &&
+             data.sleepHours is number &&
+             data.activityMinutes is number &&
+             data.conditions is list &&
+             data.dietType in ['Veg', 'Non-Veg'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'healthData']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             isValidHealthData(data.healthData);
+    }
+
+    function isValidHarvestedItem(data) {
+      return data.keys().hasAll(['uid', 'source', 'title', 'value', 'timestamp', 'carbonFootprint']) &&
+             data.uid == request.auth.uid &&
+             data.source in ['UberEats', 'DoorDash', 'Grocery', 'Wearable'] &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.value is string && data.value.size() > 0 && data.value.size() < 100 &&
+             data.timestamp is string &&
+             data.carbonFootprint is number &&
+             (!('macros' in data) || (
+               data.macros is map &&
+               data.macros.protein is number &&
+               data.macros.carbs is number &&
+               data.macros.fat is number
+             ));
+    }
+
+    function isValidUserReview(data) {
+      return data.keys().hasAll(['itemId', 'userId', 'energyLevel', 'rating', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.energyLevel in ['low', 'stable', 'high'] &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             (!('comment' in data) || (data.comment is string && data.comment.size() < 500)) &&
+             data.timestamp is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId) && isValidUserProfile(request.resource.data);
+
+      match /harvests/{harvestId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidHarvestedItem(request.resource.data);
+        allow update: if isOwner(userId) && isValidHarvestedItem(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true; // Reviews are public for community intelligence
+      allow create: if isAuthenticated() && isValidUserReview(request.resource.data);
+      allow update: if isAuthenticated() && isOwner(resource.data.userId) && isValidUserReview(request.resource.data);
+      allow delete: if isAuthenticated() && isOwner(resource.data.userId);
+    }
+  }
+}
